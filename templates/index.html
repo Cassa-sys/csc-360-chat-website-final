@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCP Socket Monitor</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-alt: #273449;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --green: #22c55e;
+            --red: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .title-group h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .title-group p {
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-top: 4px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .stat-pill {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+            background: var(--green);
+        }
+
+        .dot.offline {
+            background: var(--red);
+        }
+
+        button {
+            background: var(--surface-alt);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        button:hover {
+            background: #334155;
+            border-color: #475569;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 820px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .panel-sub {
+            color: var(--muted);
+            font-weight: 400;
+            font-size: 0.8rem;
+        }
+
+        .clients-list {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 580px;
+            overflow-y: auto;
+        }
+
+        .client-card {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .client-card:hover {
+            border-color: var(--accent);
+        }
+
+        .client-card.active-filter {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+
+        .client-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .client-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 0.92rem;
+        }
+
+        .badge {
+            font-size: 0.72rem;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .badge.connected {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+        }
+
+        .badge.disconnected {
+            background: rgba(148, 163, 184, 0.16);
+            color: var(--muted);
+        }
+
+        .client-meta {
+            margin-top: 6px;
+            font-size: 0.78rem;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .messages-list {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            height: 580px;
+            overflow-y: auto;
+        }
+
+        .message-item {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--accent);
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.82rem;
+        }
+
+        .sender-tag {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        .sender-addr {
+            color: var(--muted);
+            font-weight: 400;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.78rem;
+        }
+
+        .timestamp {
+            color: var(--muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.78rem;
+        }
+
+        .message-body {
+            font-size: 0.96rem;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .empty-state {
+            color: var(--muted);
+            text-align: center;
+            padding: 40px 16px;
+            font-size: 0.9rem;
+        }
+
+        .color-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="title-group">
+                <h1>Threaded TCP Socket Monitor</h1>
+                <p>Listening for TCP clients on <code>{{ tcp_host }}:{{ tcp_port }}</code></p>
+            </div>
+            <div class="stats">
+                <div class="stat-pill">
+                    <span id="poll-dot" class="dot"></span>
+                    <span id="poll-status">Live</span>
+                </div>
+                <div class="stat-pill">
+                    Active Clients: <strong id="active-count">0</strong>
+                </div>
+                <div class="stat-pill">
+                    Messages: <strong id="message-count">0</strong>
+                </div>
+                <button id="clear-btn" type="button">Clear Messages</button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <section class="panel">
+                <div class="panel-header">
+                    <span>Clients</span>
+                    <button id="show-all-btn" type="button" style="padding: 4px 10px; font-size: 0.75rem;">Show All</button>
+                </div>
+                <div id="clients-list" class="clients-list">
+                    <div class="empty-state">Waiting for TCP clients to connect...</div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <span id="messages-title">Incoming Messages</span>
+                    <span class="panel-sub" id="filter-label">All clients</span>
+                </div>
+                <div id="messages-list" class="messages-list">
+                    <div class="empty-state">No messages received yet.</div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const CLIENT_COLORS = [
+            "#38bdf8", "#a78bfa", "#34d399", "#fbbf24",
+            "#f472b6", "#fb7185", "#2dd4bf", "#818cf8"
+        ];
+
+        let allMessages = [];
+        let lastMessageId = 0;
+        let selectedClientId = null;
+        let currentGeneration = null;
+
+        const activeCountEl = document.getElementById("active-count");
+        const messageCountEl = document.getElementById("message-count");
+        const clientsListEl = document.getElementById("clients-list");
+        const messagesListEl = document.getElementById("messages-list");
+        const filterLabelEl = document.getElementById("filter-label");
+        const pollDotEl = document.getElementById("poll-dot");
+        const pollStatusEl = document.getElementById("poll-status");
+
+        function clientColor(clientId) {
+            return CLIENT_COLORS[(clientId - 1) % CLIENT_COLORS.length];
+        }
+
+        function renderClients(clients) {
+            clientsListEl.innerHTML = "";
+            if (!clients.length) {
+                const empty = document.createElement("div");
+                empty.className = "empty-state";
+                empty.textContent = "Waiting for TCP clients to connect...";
+                clientsListEl.appendChild(empty);
+                return;
+            }
+
+            for (const client of clients) {
+                const card = document.createElement("div");
+                card.className = "client-card" + (selectedClientId === client.id ? " active-filter" : "");
+                card.addEventListener("click", () => {
+                    selectedClientId = selectedClientId === client.id ? null : client.id;
+                    filterLabelEl.textContent = selectedClientId ? client.label : "All clients";
+                    renderClients(clients);
+                    renderMessages(true);
+                });
+
+                const top = document.createElement("div");
+                top.className = "client-top";
+
+                const nameWrap = document.createElement("div");
+                nameWrap.className = "client-name";
+
+                const swatch = document.createElement("span");
+                swatch.className = "color-swatch";
+                swatch.style.background = clientColor(client.id);
+
+                const label = document.createElement("span");
+                label.textContent = client.label;
+
+                nameWrap.appendChild(swatch);
+                nameWrap.appendChild(label);
+
+                const badge = document.createElement("span");
+                badge.className = "badge " + client.status;
+                badge.textContent = client.status;
+
+                top.appendChild(nameWrap);
+                top.appendChild(badge);
+
+                const meta = document.createElement("div");
+                meta.className = "client-meta";
+
+                const addrSpan = document.createElement("span");
+                addrSpan.textContent = client.address;
+
+                const countSpan = document.createElement("span");
+                countSpan.textContent = `${client.message_count} msg`;
+
+                meta.appendChild(addrSpan);
+                meta.appendChild(countSpan);
+
+                card.appendChild(top);
+                card.appendChild(meta);
+                clientsListEl.appendChild(card);
+            }
+        }
+
+        function renderMessages(forceScroll = false) {
+            const visible = selectedClientId
+                ? allMessages.filter(m => m.client_id === selectedClientId)
+                : allMessages;
+
+            const wasAtBottom =
+                messagesListEl.scrollHeight - messagesListEl.scrollTop - messagesListEl.clientHeight < 40;
+
+            messagesListEl.innerHTML = "";
+            if (!visible.length) {
+                const empty = document.createElement("div");
+                empty.className = "empty-state";
+                empty.textContent = selectedClientId
+                    ? "No messages from this client yet."
+                    : "No messages received yet.";
+                messagesListEl.appendChild(empty);
+                return;
+            }
+
+            for (const msg of visible) {
+                const item = document.createElement("div");
+                item.className = "message-item";
+                item.style.borderLeftColor = clientColor(msg.client_id);
+
+                const header = document.createElement("div");
+                header.className = "message-header";
+
+                const senderTag = document.createElement("div");
+                senderTag.className = "sender-tag";
+
+                const swatch = document.createElement("span");
+                swatch.className = "color-swatch";
+                swatch.style.background = clientColor(msg.client_id);
+
+                const senderName = document.createElement("span");
+                senderName.textContent = msg.client_label;
+
+                const senderAddr = document.createElement("span");
+                senderAddr.className = "sender-addr";
+                senderAddr.textContent = `(${msg.address})`;
+
+                senderTag.appendChild(swatch);
+                senderTag.appendChild(senderName);
+                senderTag.appendChild(senderAddr);
+
+                const ts = document.createElement("span");
+                ts.className = "timestamp";
+                ts.textContent = msg.timestamp;
+
+                header.appendChild(senderTag);
+                header.appendChild(ts);
+
+                const body = document.createElement("div");
+                body.className = "message-body";
+                body.textContent = msg.text;
+
+                item.appendChild(header);
+                item.appendChild(body);
+                messagesListEl.appendChild(item);
+            }
+
+            if (forceScroll || wasAtBottom) {
+                messagesListEl.scrollTop = messagesListEl.scrollHeight;
+            }
+        }
+
+        async function fetchState() {
+            try {
+                const res = await fetch(`/api/state?since_id=${lastMessageId}`);
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                const data = await res.json();
+
+                pollDotEl.classList.remove("offline");
+                pollStatusEl.textContent = "Live";
+
+                activeCountEl.textContent = data.active_clients;
+                messageCountEl.textContent = data.total_messages;
+
+                if (currentGeneration !== null && data.generation !== currentGeneration) {
+                    allMessages = [];
+                    lastMessageId = 0;
+                    currentGeneration = data.generation;
+                    return fetchState();
+                }
+                currentGeneration = data.generation;
+
+                renderClients(data.clients);
+
+                if (data.messages.length > 0) {
+                    allMessages.push(...data.messages);
+                    lastMessageId = data.last_message_id;
+                    renderMessages(true);
+                } else if (allMessages.length === 0) {
+                    renderMessages(false);
+                }
+            } catch (err) {
+                pollDotEl.classList.add("offline");
+                pollStatusEl.textContent = "Disconnected";
+            }
+        }
+
+        document.getElementById("show-all-btn").addEventListener("click", () => {
+            selectedClientId = null;
+            filterLabelEl.textContent = "All clients";
+            renderMessages(true);
+            fetchState();
+        });
+
+        document.getElementById("clear-btn").addEventListener("click", async () => {
+            await fetch("/api/clear", { method: "POST" });
+            allMessages = [];
+            lastMessageId = 0;
+            renderMessages(false);
+            fetchState();
+        });
+
+        fetchState();
+        setInterval(fetchState, 500);
+    </script>
+</body>
+</html>
