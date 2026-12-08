@@ -155,4 +155,4 @@ if __name__ == "__main__":
     tcp_ready.wait(timeout=5)
 
     print(f"[WEB] Flask frontend available at http://{WEB_HOST}:{WEB_PORT}")
-    app.run(host=WEB_HOST, port=WEB_PORT, debug=False, use_reloader=False, threaded=True)
+    app.run(host=WEB_HOST, port=WEB_PORT, debug=True, use_reloader=False, threaded=True)
